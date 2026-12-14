@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>CFBundleName</key><string>Volo</string>
+  <key>CFBundleDisplayName</key><string>Volo</string>
+  <key>CFBundleExecutable</key><string>Volo</string>
+  <key>CFBundleIdentifier</key><string>local.volo.desktop</string>
+  <key>CFBundleShortVersionString</key><string>1.2</string>
+  <key>CFBundleVersion</key><string>3</string>
+  <key>CFBundlePackageType</key><string>APPL</string>
+  <key>CFBundleIconFile</key><string>Volo</string>
+  <key>CFBundleDevelopmentRegion</key><string>en</string>
+  <key>LSMinimumSystemVersion</key><string>26.0</string>
+  <key>NSHighResolutionCapable</key><true/>
+  <key>NSMicrophoneUsageDescription</key><string>Volo listens for voice commands when you turn on the microphone.</string>
+  <key>NSSpeechRecognitionUsageDescription</key><string>Volo transcribes commands on your Mac and sends visual requests to Codex.</string>
+  <key>NSScreenCaptureUsageDescription</key><string>Volo sends screenshots of the main display to Codex to understand requests and check actions.</string>
+</dict>
+</plist>
