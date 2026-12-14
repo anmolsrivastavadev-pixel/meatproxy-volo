@@ -239,6 +239,10 @@ final class FloatingBar: NSPanel {
     }
 }
 
+if CommandLine.arguments.count == 3, CommandLine.arguments[1] == "--voice-worker" {
+    MainActor.assumeIsolated { VoiceWorker.run(locale: CommandLine.arguments[2]) }
+}
+
 let app = NSApplication.shared
 let delegate = MainActor.assumeIsolated { AppDelegate() }
 app.setActivationPolicy(.regular)

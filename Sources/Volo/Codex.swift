@@ -91,7 +91,11 @@ import AppKit
         _ = try await request(
             "initialize",
             [
-                "clientInfo": ["name": "volo", "version": "1.2", "title": "Volo"],
+                "clientInfo": [
+                    "name": "volo",
+                    "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
+                        ?? "1.2.1", "title": "Volo",
+                ],
                 "capabilities": ["experimentalApi": true],
             ])
         send(["method": "initialized", "params": JSON()])

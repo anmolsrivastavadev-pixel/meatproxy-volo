@@ -21,8 +21,9 @@ final class SpeechInput: @unchecked Sendable {
         self.meter = meter
     }
 
-    // Called serially by the audio tap. Each yielded buffer has its own storage.
+    // Called serially by the capture queue. Each yielded buffer has its own storage.
     func append(_ buffer: AVAudioPCMBuffer) {
+        guard buffer.frameLength > 0, buffer.format == converter.inputFormat else { return }
         let duration = Double(buffer.frameLength) / buffer.format.sampleRate
         let capacity = AVAudioFrameCount(ceil(duration * converter.outputFormat.sampleRate)) + 16
         guard let output = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else {
@@ -52,12 +53,15 @@ final class SpeechInput: @unchecked Sendable {
 
 @MainActor final class Voice {
     var localeID = "en-US"
-    private let engine = AVAudioEngine()
+    var microphone: Microphone?
+    private var worker: Process?
+    private var control: Pipe?
+    private var latest = ""
+    private var startup: Task<Void, Never>?
     private var analyzer: SpeechAnalyzer?
     private var source: SpeechInput?
     private var results: Task<Void, Never>?
     private var generation = 0
-    private var tapped = false
     private var clock = UtteranceClock()
     private var finalized = ""
     private var boundary = 0.0
@@ -74,22 +78,81 @@ final class SpeechInput: @unchecked Sendable {
     func start() async throws {
         stop()
         let current = generation
-        guard await AVCaptureDevice.requestAccess(for: .audio) else {
-            throw Problem("Enable microphone access in Privacy & Security.")
-        }
+        let granted = await AVCaptureDevice.requestAccess(for: .audio)
         guard generation == current else { throw CancellationError() }
-        let input = engine.inputNode
-        let format = input.outputFormat(forBus: 0)
-        do {
-            let feeder = try await makeInput(format)
-            guard generation == current else { throw CancellationError() }
-            input.installTap(onBus: 0, bufferSize: 1024, format: format) { buffer, _ in feeder.append(buffer) }
-            tapped = true
-            engine.prepare()
-            try engine.start()
-        } catch {
-            if current == generation { stop() }
-            throw error
+        guard granted else { throw Problem("Enable microphone access for Volo in Privacy & Security.") }
+        guard let executable = Bundle.main.executableURL else { throw Problem("Cannot start voice input.") }
+        try launchWorker(executable, arguments: ["--voice-worker", localeID])
+    }
+
+    func launchWorker(_ executable: URL, arguments: [String]) throws {
+        let proc = Process()
+        let input = Pipe()
+        let output = Pipe()
+        proc.executableURL = executable
+        proc.arguments = arguments
+        proc.standardInput = input
+        proc.standardOutput = output
+        proc.standardError = FileHandle.nullDevice
+        try proc.run()
+        control = input
+        worker = proc
+        startup = Task { [weak self] in
+            do { try await Task.sleep(for: .seconds(15)) } catch { return }
+            guard let self, self.worker === proc else { return }
+            self.stop()
+            self.failed("Voice input timed out. Check your microphone and dictation language.")
+        }
+        let stream = output.fileHandleForReading
+        DispatchQueue.global(qos: .userInitiated).async { [weak self] in
+            var data = Data()
+            let decoder = JSONDecoder()
+            while true {
+                let chunk = stream.availableData
+                if chunk.isEmpty { break }
+                data.append(chunk)
+                while let end = data.firstIndex(of: 10) {
+                    if let event = try? decoder.decode(SpeechEvent.self, from: data[..<end]) {
+                        DispatchQueue.main.async { [weak self] in
+                            guard let self, self.worker === proc else { return }
+                            self.receive(event)
+                        }
+                    }
+                    data.removeSubrange(...end)
+                }
+                if data.count > 262144 { break }
+            }
+            DispatchQueue.main.async { [weak self] in
+                guard let self, self.worker === proc else { return }
+                self.stop()
+                self.failed(
+                    "Voice input stopped unexpectedly. Check your microphone and dictation language, or type a command."
+                )
+            }
+        }
+    }
+
+    private func receive(_ event: SpeechEvent) {
+        startup?.cancel()
+        startup = nil
+        switch event.kind {
+        case .ready: break
+        case .partial:
+            latest = event.text
+            if !suppressed { partial(latest) }
+        case .lead:
+            if !suppressed, let first = SpokenCommand(latest).early { lead(first) }
+        case .prepare:
+            if !suppressed { prepare(event.text) }
+        case .final:
+            let skip = suppressed
+            latest = ""
+            suppressed = false
+            partial("")
+            if !skip { dispatch(event.text) }
+        case .error:
+            stop()
+            failed(event.text)
         }
     }
 
@@ -196,17 +259,20 @@ final class SpeechInput: @unchecked Sendable {
     }
 
     func discardPhrase() {
-        if !clock.phrase.words.isEmpty { suppressed = true }
+        if !clock.phrase.words.isEmpty || !latest.isEmpty { suppressed = true }
         partial("")
     }
 
     func stop() {
         generation += 1
-        if tapped {
-            engine.inputNode.removeTap(onBus: 0)
-            tapped = false
-        }
-        if engine.isRunning { engine.stop() }
+        startup?.cancel()
+        startup = nil
+        let process = worker
+        worker = nil
+        latest = ""
+        try? control?.fileHandleForWriting.close()
+        control = nil
+        if process?.isRunning == true { process?.terminate() }
         source?.finish()
         source = nil
         results?.cancel()
