@@ -1,12 +1,12 @@
 import AppKit
 import XCTest
 
-@testable import Volo
+@testable import meatproxy
 
 final class Integration: XCTestCase {
     @MainActor func testCodex() async throws {
-        guard ProcessInfo.processInfo.environment["VOLO_LIVE_TEST"] == "1" else {
-            throw XCTSkip("Set VOLO_LIVE_TEST=1 to use the signed-in Codex account with a synthetic image.")
+        guard ProcessInfo.processInfo.environment["MEATPROXY_LIVE_TEST"] == "1" else {
+            throw XCTSkip("Set MEATPROXY_LIVE_TEST=1 to use the signed-in Codex account with a synthetic image.")
         }
         let desktop = TestDesktop()
         let session = Session(desktop: desktop)
@@ -33,7 +33,7 @@ final class Integration: XCTestCase {
         desktop.synthetic = Frame(
             image: "data:image/jpeg;base64," + jpeg.base64EncodedString(), width: 1280, height: 800,
             application: "Demo", pid: 0, display: 1, bounds: CGRect(x: 0, y: 0, width: 1280, height: 800))
-        session.tier = ProcessInfo.processInfo.environment["VOLO_TEST_TIER"] ?? "default"
+        session.tier = ProcessInfo.processInfo.environment["MEATPROXY_TEST_TIER"] ?? "default"
         let begin = Date()
         session.submit("Mark the center of the blue button with a single mark action, then reply done.")
         for _ in 0..<700 where session.busy { try await Task.sleep(for: .milliseconds(50)) }

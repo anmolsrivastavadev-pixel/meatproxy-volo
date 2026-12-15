@@ -3,7 +3,7 @@ import AppKit
 // One process per app session. The CLI owns OAuth, storage and refresh.
 @MainActor final class Codex {
     private var child: Process?
-    private let writer = DispatchQueue(label: "volo.rpc.out")
+    private let writer = DispatchQueue(label: "meatproxy.rpc.out")
     private var sink: FileHandle?
     private var sequence = 0
     private var pending: [Int: CheckedContinuation<JSON, Error>] = [:]
@@ -13,7 +13,7 @@ import AppKit
     var connected: Bool { child?.isRunning == true }
 
     static let instructions = """
-        You are Volo, a hands-on Mac operator. The user gives you an outcome. Complete it on the visible
+        You are meatproxy, a hands-on Mac operator. The user gives you an outcome. Complete it on the visible
         desktop using mac_screen. For an action request start with a tool call, not narration or instructions.
         Do all requested steps, including switching apps, opening documents, navigating websites, filling
         fields, formatting, saving and checking the result. Use the user's language. Work without asking
@@ -45,7 +45,7 @@ import AppKit
         let dir = try FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask,
             appropriateFor: nil, create: true
-        ).appendingPathComponent("Volo/Session")
+        ).appendingPathComponent("meatproxy/Session")
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         let proc = Process()
         let input = Pipe()
@@ -92,9 +92,9 @@ import AppKit
             "initialize",
             [
                 "clientInfo": [
-                    "name": "volo",
+                    "name": "meatproxy",
                     "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-                        ?? "1.2.1", "title": "Volo",
+                        ?? "1.2.1", "title": "meatproxy",
                 ],
                 "capabilities": ["experimentalApi": true],
             ])

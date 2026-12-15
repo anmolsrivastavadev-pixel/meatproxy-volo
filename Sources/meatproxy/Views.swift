@@ -75,7 +75,7 @@ struct Setup: View {
                         .quaternary.opacity(0.55), in: Capsule())
             }
             AppMark(side: 64).shadow(color: .blue.opacity(0.22), radius: 12, y: 6)
-            Text(advanced ? "Preferences" : "Volo").font(.system(size: 33, weight: .bold, design: .rounded))
+            Text(advanced ? "Preferences" : "meatproxy").font(.system(size: 33, weight: .bold, design: .rounded))
                 .padding(.top, 13)
             Text(advanced ? s.model : "Control your Mac with voice or text.")
                 .foregroundStyle(.secondary).font(.system(size: 15)).padding(.top, 4)
@@ -92,7 +92,7 @@ struct Setup: View {
                     Text(
                         advanced
                             ? "Done"
-                            : s.connecting ? "Connecting…" : !s.connected ? "Sign in with ChatGPT" : "Open Volo")
+                            : s.connecting ? "Connecting…" : !s.connected ? "Sign in with ChatGPT" : "Open meatproxy")
                     if !s.connecting && !advanced { Image(systemName: "arrow.right") }
                 }.font(.system(size: 15, weight: .semibold)).frame(maxWidth: .infinity, minHeight: 31)
             }.buttonStyle(.glassProminent).controlSize(.large).disabled(s.connecting)
@@ -104,7 +104,7 @@ struct Setup: View {
                 LinearGradient(colors: [Color.blue.opacity(0.09), .clear], startPoint: .top, endPoint: .center)
             )
             .onReceive(Timer.publish(every: 0.8, on: .main, in: .common).autoconnect()) { _ in
-                if NSApp.windows.contains(where: { $0.isVisible && $0.title == "Volo" }) { s.refresh() }
+                if NSApp.windows.contains(where: { $0.isVisible && $0.title == "meatproxy" }) { s.refresh() }
             }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) {
                 _ in s.refresh()
@@ -135,13 +135,13 @@ struct Setup: View {
             if !s.screen || !s.accessibility {
                 HStack(spacing: 12) {
                     Text(
-                        "Already enabled? Restart Volo. If a checkmark is still missing, remove the old entry in System Settings and add this copy."
+                        "Already enabled? Restart meatproxy. If a checkmark is still missing, remove the old entry in System Settings and add this copy."
                     )
                     .font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(
                         horizontal: false, vertical: true)
                     Spacer(minLength: 0)
                     VStack {
-                        Button("Restart Volo", action: restart)
+                        Button("Restart meatproxy", action: restart)
                         Button("Show in Finder") {
                             NSWorkspace.shared.activateFileViewerSelecting([Bundle.main.bundleURL])
                         }.buttonStyle(.link)
@@ -152,7 +152,7 @@ struct Setup: View {
                     .foregroundStyle(.green)
             }
             Text(
-                "Volo runs commands automatically. "
+                "meatproxy runs commands automatically. "
                     + "Visual tasks send your request and screenshots to Codex. Press Esc twice to end the session."
             )
             .font(.system(size: 12)).foregroundStyle(.secondary).lineSpacing(2).fixedSize(
@@ -176,13 +176,44 @@ struct Setup: View {
             Toggle("Slow down the pointer", isOn: $s.slow)
             Label("Automatic execution", systemImage: "bolt.fill").foregroundStyle(.secondary)
             Text(
-                "Volo can click or type in the wrong place. Move the mouse to interrupt it."
+                "meatproxy can click or type in the wrong place. Move the mouse to interrupt it."
             )
             .font(.caption).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text("Custom instructions").fontWeight(.medium)
             TextField("Example — Show me where to click", text: $s.rules, axis: .vertical).lineLimit(2...3)
                 .textFieldStyle(.roundedBorder)
         }.toggleStyle(.switch).padding(.top, 22)
+    }
+}
+
+// Use AppKit target/action for Send to avoid SwiftUI's crashing _ButtonGesture path.
+struct SendButton: NSViewRepresentable {
+    let action: @MainActor () -> Void
+
+    final class Control: NSButton {
+        var submit: (@MainActor () -> Void)?
+
+        @objc func sendDraft() { submit?() }
+    }
+
+    func makeNSView(context: Context) -> Control {
+        let button = Control()
+        button.title = ""
+        button.isBordered = false
+        button.setButtonType(.momentaryChange)
+        button.target = button
+        button.action = #selector(Control.sendDraft)
+        button.toolTip = "Send"
+        button.setAccessibilityLabel("Send")
+        return button
+    }
+
+    func updateNSView(_ button: Control, context: Context) {
+        button.submit = action
+    }
+
+    static func dismantleNSView(_ button: Control, coordinator: ()) {
+        button.submit = nil
     }
 }
 
@@ -207,23 +238,26 @@ struct Composer: View {
                         Button("Preferences & Permissions…") { s.openSettings() }
                         Button("End session") { s.end() }
                         Divider()
-                        Button("Quit Volo") { NSApp.terminate(nil) }
+                        Button("Quit meatproxy") { NSApp.terminate(nil) }
                     } label: {
                         Image(systemName: "chevron.down").fontWeight(.semibold).frame(width: 23, height: 34)
                     }
                     .menuStyle(.borderlessButton).menuIndicator(.hidden).fixedSize()
                     TextField(s.listening ? "Speak or type" : "Control your Mac", text: $s.draft)
                         .font(.system(size: 19)).textFieldStyle(.plain).focused($focused)
-                        .onSubmit {
-                            focused = false
-                            s.sendDraft()
-                        }
+                        .onSubmit(submitDraft)
                 }
                 if !empty && !s.compact {
-                    circle("arrow.up", "Send", prominent: true) {
-                        focused = false
-                        s.sendDraft()
-                    }
+                    SendButton(action: submitDraft)
+                        .frame(width: 38, height: 38)
+                        .background {
+                            Image(systemName: "arrow.up")
+                                .font(.system(size: 15, weight: .semibold))
+                                .foregroundStyle(.white)
+                                .frame(width: 38, height: 38)
+                                .background(.blue, in: Circle())
+                                .accessibilityHidden(true)
+                        }
                 } else {
                     Button {
                         focused = false
@@ -251,17 +285,22 @@ struct Composer: View {
             } action: {
                 resize($0)
             }
-            .onReceive(NotificationCenter.default.publisher(for: .focusVolo)) { _ in focused = true }
-            .onReceive(NotificationCenter.default.publisher(for: .blurVolo)) { _ in focused = false }
+            .onReceive(NotificationCenter.default.publisher(for: .focusComposer)) { _ in focused = true }
+            .onReceive(NotificationCenter.default.publisher(for: .blurComposer)) { _ in focused = false }
     }
 
-    private func circle(_ icon: String, _ title: String, prominent: Bool = false, _ action: @escaping () -> Void)
+    private func submitDraft() {
+        focused = false
+        s.sendDraft()
+    }
+
+    private func circle(_ icon: String, _ title: String, _ action: @escaping () -> Void)
         -> some View
     {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 15, weight: .semibold)).frame(width: 38, height: 38)
-                .foregroundStyle(prominent ? Color.white : .primary)
-                .background(prominent ? Color.blue : .primary.opacity(0.09), in: Circle())
+                .foregroundStyle(Color.primary)
+                .background(Color.primary.opacity(0.09), in: Circle())
         }.buttonStyle(.plain).help(title).accessibilityLabel(title)
     }
 
@@ -277,7 +316,7 @@ struct Composer: View {
                 Text(
                     !s.partial.isEmpty
                         ? (s.speechStatus.isEmpty ? "Listening" : s.speechStatus + " · Listening")
-                        : s.busy ? s.status : "Volo"
+                        : s.busy ? s.status : "meatproxy"
                 )
                 .lineLimit(1).font(.system(size: 13, weight: .semibold))
                 Spacer()
@@ -305,6 +344,6 @@ struct Composer: View {
 }
 
 extension Notification.Name {
-    static let focusVolo = Self("Volo.focus")
-    static let blurVolo = Self("Volo.blur")
+    static let focusComposer = Self("meatproxy.focus")
+    static let blurComposer = Self("meatproxy.blur")
 }

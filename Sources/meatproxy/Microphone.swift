@@ -4,7 +4,7 @@ import Foundation
 /// A serial capture delegate avoids installing an audio-engine tap with a stale
 /// hardware format when the user connects or disconnects a headset.
 final class Microphone: NSObject, AVCaptureAudioDataOutputSampleBufferDelegate, @unchecked Sendable {
-    private let queue = DispatchQueue(label: "volo.microphone", qos: .userInitiated)
+    private let queue = DispatchQueue(label: "meatproxy.microphone", qos: .userInitiated)
     private let session = AVCaptureSession()
     private let input: SpeechInput
     private let format: AVAudioFormat
@@ -138,7 +138,7 @@ struct SpeechEvent: Codable {
         Task { @MainActor in
             do {
                 guard AVCaptureDevice.authorizationStatus(for: .audio) == .authorized else {
-                    throw Problem("Enable microphone access for Volo in Privacy & Security.")
+                    throw Problem("Enable microphone access for meatproxy in Privacy & Security.")
                 }
                 guard
                     let format = AVAudioFormat(

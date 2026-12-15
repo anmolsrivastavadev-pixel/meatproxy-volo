@@ -50,7 +50,7 @@ final class FloatingBar: NSPanel {
         settings = NSWindow(
             contentRect: NSRect(x: 0, y: 0, width: 480, height: 635),
             styleMask: [.titled, .closable, .fullSizeContentView], backing: .buffered, defer: false)
-        settings.title = "Volo"
+        settings.title = "meatproxy"
         settings.titlebarAppearsTransparent = true
         settings.titleVisibility = .hidden
         settings.isMovableByWindowBackground = true
@@ -65,7 +65,7 @@ final class FloatingBar: NSPanel {
             .ignoresSafeArea())
         settings.center()
         session.yieldFocus = { [weak self] in
-            NotificationCenter.default.post(name: .blurVolo, object: nil)
+            NotificationCenter.default.post(name: .blurComposer, object: nil)
             self?.panel.makeFirstResponder(nil)
             self?.panel.resignKey()
             self?.session.desktop.returnFocus()
@@ -97,7 +97,7 @@ final class FloatingBar: NSPanel {
                     NSApp.terminate(nil)
                 } else {
                     self?.registerShortcut()
-                    self?.session.authError = error?.localizedDescription ?? "Reopen Volo from Finder."
+                    self?.session.authError = error?.localizedDescription ?? "Reopen meatproxy from Finder."
                 }
             }
         }
@@ -108,12 +108,12 @@ final class FloatingBar: NSPanel {
         let appItem = NSMenuItem()
         main.addItem(appItem)
         let menu = NSMenu()
-        menu.addItem(withTitle: "Open Volo", action: #selector(reveal), keyEquivalent: "")
+        menu.addItem(withTitle: "Open meatproxy", action: #selector(reveal), keyEquivalent: "")
         menu.addItem(withTitle: "Preferences & Permissions…", action: #selector(configure), keyEquivalent: ",")
         menu.addItem(withTitle: "End session", action: #selector(endSession), keyEquivalent: "")
         menu.addItem(.separator())
         menu.addItem(
-            withTitle: "Quit Volo", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
+            withTitle: "Quit meatproxy", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         appItem.submenu = menu
         let editItem = NSMenuItem()
         let edit = NSMenu(title: "Edit")
@@ -127,8 +127,8 @@ final class FloatingBar: NSPanel {
         editItem.submenu = edit
         NSApp.mainMenu = main
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-        statusItem.button?.image = NSImage(systemSymbolName: "paperplane.fill", accessibilityDescription: "Volo")
-        statusItem.button?.toolTip = "Volo · " + shortcut
+        statusItem.button?.image = NSImage(systemSymbolName: "paperplane.fill", accessibilityDescription: "meatproxy")
+        statusItem.button?.toolTip = "meatproxy · " + shortcut
         statusItem.menu = menu.copy() as? NSMenu
     }
 
@@ -223,7 +223,7 @@ final class FloatingBar: NSPanel {
         session.prepareSession()
         reposition()
         panel.makeKeyAndOrderFront(nil)
-        DispatchQueue.main.async { NotificationCenter.default.post(name: .focusVolo, object: nil) }
+        DispatchQueue.main.async { NotificationCenter.default.post(name: .focusComposer, object: nil) }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

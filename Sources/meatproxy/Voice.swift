@@ -80,7 +80,7 @@ final class SpeechInput: @unchecked Sendable {
         let current = generation
         let granted = await AVCaptureDevice.requestAccess(for: .audio)
         guard generation == current else { throw CancellationError() }
-        guard granted else { throw Problem("Enable microphone access for Volo in Privacy & Security.") }
+        guard granted else { throw Problem("Enable microphone access for meatproxy in Privacy & Security.") }
         guard let executable = Bundle.main.executableURL else { throw Problem("Cannot start voice input.") }
         try launchWorker(executable, arguments: ["--voice-worker", localeID])
     }

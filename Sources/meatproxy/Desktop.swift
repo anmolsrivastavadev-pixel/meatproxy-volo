@@ -13,7 +13,7 @@ import SwiftUI
 
     var front: NSRunningApplication? { NSWorkspace.shared.frontmostApplication }
 
-    // A Dock launch or a settings window can leave Volo active, even though its
+    // A Dock launch or a settings window can leave meatproxy active, even though its
     // non-activating panel has resigned key status. Return focus to the visible app.
     func returnFocus() {
         guard front == nil || front?.processIdentifier == getpid() else { return }
@@ -49,7 +49,7 @@ import SwiftUI
 
     func capture() async throws -> Frame {
         try await waitForTarget()
-        guard CGPreflightScreenCaptureAccess() else { throw Problem("Allow screen recording for Volo.") }
+        guard CGPreflightScreenCaptureAccess() else { throw Problem("Allow screen recording for meatproxy.") }
         let display = CGMainDisplayID()
         let bounds = CGDisplayBounds(display)
         if filter == nil || display != lastDisplay {
@@ -104,7 +104,7 @@ import SwiftUI
     }
 
     func validate(_ frame: Frame?) throws {
-        guard AXIsProcessTrusted() else { throw Problem("Allow Accessibility access for Volo.") }
+        guard AXIsProcessTrusted() else { throw Problem("Allow Accessibility access for meatproxy.") }
         let target = try checkedTarget()
         if let frame,
             frame.pid != target.processIdentifier || frame.display != CGMainDisplayID()

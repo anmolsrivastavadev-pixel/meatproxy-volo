@@ -1,7 +1,7 @@
 import AppKit
 import XCTest
 
-@testable import Volo
+@testable import meatproxy
 
 final class ActionsTests: XCTestCase {
     let frame = ActionsTests.makeFrame()

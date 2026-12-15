@@ -1,7 +1,7 @@
 import AVFoundation
 import XCTest
 
-@testable import Volo
+@testable import meatproxy
 
 final class MicrophoneTests: XCTestCase {
     @MainActor func testWorkerExitLeavesKeyboardAvailable() async throws {

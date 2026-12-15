@@ -2,11 +2,11 @@
 import PackageDescription
 
 let package = Package(
-    name: "Volo",
+    name: "meatproxy",
     platforms: [.macOS(.v26)],
     targets: [
-        .executableTarget(name: "Volo"),
-        .testTarget(name: "VoloTests", dependencies: ["Volo"])
+        .executableTarget(name: "meatproxy"),
+        .testTarget(name: "meatproxyTests", dependencies: ["meatproxy"])
     ],
     swiftLanguageModes: [.v5]
 )
